@@ -19,7 +19,7 @@
     "react-native-safe-area-context": "~5.6.2",
     "better-auth": "^1.7.0",
     "@better-auth/expo": "^1.7.0",
-    "lucide-react-native": "^0.468.0",
+    "lucide-react-native": "^1.94.0",
     "react-native-svg": "~15.15.0",
     "sharp": "^0.34.5",
     "expo-status-bar": "~3.0.9"
