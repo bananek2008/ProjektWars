@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const endpoint = process.env.ANDROID_SIGNING_ENDPOINT;
+const audience = process.env.ANDROID_SIGNING_AUDIENCE;
+const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+if (!endpoint || !audience || !requestUrl || !requestToken) throw new Error('GitHub OIDC environment is incomplete.');
+const tokenUrl = new URL(requestUrl);
+tokenUrl.searchParams.set('audience', audience);
+const tokenResponse = await fetch(tokenUrl, { headers: { Authorization: 'bearer ' + requestToken }, cache: 'no-store' });
+if (!tokenResponse.ok) throw new Error('Could not obtain GitHub Actions OIDC token: HTTP ' + tokenResponse.status);
+const tokenBody = await tokenResponse.json();
+if (!tokenBody.value) throw new Error('GitHub Actions returned an empty OIDC token.');
+const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: 'Bearer ' + tokenBody.value, Accept: 'application/json' }, cache: 'no-store' });
+const material = await response.json().catch(() => ({}));
+if (!response.ok) throw new Error(material.error || 'Signing service rejected this workflow: HTTP ' + response.status);
+if (!material.keystoreBase64 || !material.storePassword || !material.keyPassword || !material.keyAlias) throw new Error('Signing material response is incomplete.');
+const keystorePath = path.resolve('android/projectwars-release.p12');
+fs.writeFileSync(keystorePath, Buffer.from(material.keystoreBase64, 'base64'), { mode: 0o600 });
+const envFile = process.env.GITHUB_ENV;
+if (!envFile) throw new Error('GITHUB_ENV is not set.');
+for (const value of [material.storePassword, material.keyPassword]) console.log('::add-mask::' + value);
+fs.appendFileSync(envFile, ['ANDROID_SIGNING_KEYSTORE_PATH=' + keystorePath, 'ANDROID_SIGNING_STORE_PASSWORD=' + material.storePassword, 'ANDROID_SIGNING_KEY_PASSWORD=' + material.keyPassword, 'ANDROID_SIGNING_KEY_ALIAS=' + material.keyAlias, 'ANDROID_SIGNING_STORE_TYPE=' + (material.storeType || 'PKCS12'), ''].join('\n'));
+console.log('Android signing material received over GitHub OIDC and stored only in this runner.');
