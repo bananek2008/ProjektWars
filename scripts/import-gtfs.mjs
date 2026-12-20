@@ -50,9 +50,13 @@ try {
   const zip = new Uint8Array(await response.arrayBuffer());
   console.log(`Downloaded ${(zip.byteLength / 1024 / 1024).toFixed(1)} MiB. Extracting…`);
   const files = unzipSync(zip);
-  for (const required of ['stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt', 'calendar.txt']) {
+  for (const required of ['stops.txt', 'routes.txt', 'trips.txt', 'stop_times.txt']) {
     if (!files[required]) throw new Error(`GTFS feed is missing required file: ${required}`);
   }
+  if (!files['calendar.txt'] && !files['calendar_dates.txt']) {
+    throw new Error('GTFS feed must contain calendar.txt or calendar_dates.txt. Found: ' + Object.keys(files).filter((name) => name.endsWith('.txt')).join(', '));
+  }
+  console.log('Calendar files:', ['calendar.txt', 'calendar_dates.txt'].filter((name) => files[name]).join(', ') || 'none');
 
   await client.query('BEGIN');
   try {
