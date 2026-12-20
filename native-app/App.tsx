@@ -4,7 +4,7 @@ import {
   RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Map as TransitMap, Camera, CircleLayer, ShapeSource } from '@maplibre/maplibre-react-native';
+import { Map as TransitMap, Camera, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import {
   Activity, AlertTriangle, ArrowLeft, ArrowUpRight, Bus, CalendarClock, Check,
@@ -192,10 +192,10 @@ export default function App() {
         return;
       }
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      cameraRef.current?.setCamera({
-        centerCoordinate: [position.coords.longitude, position.coords.latitude],
-        zoomLevel: 15,
-        animationDuration: 850,
+      cameraRef.current?.flyTo({
+        center: [position.coords.longitude, position.coords.latitude],
+        zoom: 15,
+        duration: 850,
       });
     } catch { Alert.alert('Lokalizacja', 'Nie udało się ustalić Twojej pozycji.'); }
   }, []);
@@ -275,25 +275,25 @@ export default function App() {
           <TransitMap
             style={StyleSheet.absoluteFill}
             mapStyle={MAP_STYLE}
-            logoEnabled
-            attributionEnabled
-            compassEnabled={false}
+            logo
+            attribution
+            compass={false}
             onPress={() => setSelectedVehicle(null)}
           >
-            <Camera ref={cameraRef} centerCoordinate={WARSAW_CENTER} zoomLevel={11.3} />
-            <ShapeSource id="vehicle-points" shape={geoJson as any} onPress={(event: any) => {
-              const feature = event?.features?.[0];
+            <Camera ref={cameraRef} center={WARSAW_CENTER} zoom={11.3} />
+            <GeoJSONSource id="vehicle-points" data={geoJson as any} onPress={(event: any) => {
+              const feature = event?.nativeEvent?.features?.[0];
               const vehicle = vehicles.find((v) => v.id === String(feature?.properties?.id ?? feature?.id));
               if (vehicle) setSelectedVehicle(vehicle);
             }}>
-              <CircleLayer id="vehicle-dots" style={{
-                circleRadius: 6.5,
-                circleColor: ['match', ['get', 'mode'], 'tram', COLORS.orange, COLORS.blue],
-                circleStrokeColor: '#FFFFFF',
-                circleStrokeWidth: 1.5,
-                circleOpacity: 0.96,
+              <Layer id="vehicle-dots" type="circle" paint={{
+                'circle-radius': 6.5,
+                'circle-color': ['match', ['get', 'mode'], 'tram', COLORS.orange, COLORS.blue],
+                'circle-stroke-color': '#FFFFFF',
+                'circle-stroke-width': 1.5,
+                'circle-opacity': 0.96,
               } as any} />
-            </ShapeSource>
+            </GeoJSONSource>
           </TransitMap>
 
           <View style={styles.mapHeader}>
