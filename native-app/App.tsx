@@ -369,7 +369,7 @@ export default function App() {
                 {loadingDepartures ? <ActivityIndicator color={COLORS.cyan} style={{ margin: 28 }} /> : departures.length ? departures.map((item, index) => (
                   <View key={item.trip_id + '-' + index} style={styles.departureRow}>
                     <View style={[styles.lineBadgeSmall, { backgroundColor: '#' + (item.route_color || '2865A8') }]}><Text style={styles.lineBadgeSmallText}>{item.line || '—'}</Text></View>
-                    <View style={{ flex: 1 }}><Text style={styles.departureDestination} numberOfLines={1}>{item.trip_headsign || item.route_name || 'Kierunek nieznany'}</Text><Text style={styles.departureMode}>{item.route_type === 0 ? 'Tramwaj' : item.route_type === 1 ? 'Metro / kolej' : 'Autobus'}</Text></View>
+                    <View style={{ flex: 1 }}><Text style={styles.departureDestination} numberOfLines={1}>{item.trip_headsign || item.route_name || 'Kierunek nieznany'}</Text><Text style={styles.departureMode}>{item.route_type === 0 ? 'Tramwaj' : item.route_type === 1 ? 'Metro' : item.route_type === 2 ? 'Kolej' : 'Autobus'}</Text></View>
                     <View style={{ alignItems: 'flex-end' }}><Text style={styles.departureTime}>{(item.departure_time || '').slice(0, 5)}</Text><Text style={styles.departureIn}>{minsUntil(item.departure_time || '')}</Text></View>
                   </View>
                 )) : <EmptyState icon={<CalendarClock color={COLORS.muted} size={28} />} title="Brak odjazdów" detail="Nie znaleziono najbliższych kursów. Sprawdź później lub wybierz inny przystanek." />}
@@ -422,7 +422,7 @@ export default function App() {
                 <Pressable onPress={() => setSelectedRoute(null)} style={styles.backRow}><ArrowLeft size={17} color={COLORS.cyan} /><Text style={styles.backText}>WRÓĆ DO LISTY LINII</Text></Pressable>
                 <View style={styles.routeDetailHeader}>
                   <View style={[styles.lineBadge, { backgroundColor: '#' + (selectedRoute.route_color || '2865A8') }]}><Text style={styles.lineBadgeText}>{selectedRoute.route_short_name || '—'}</Text></View>
-                  <View style={{ flex: 1 }}><Text style={styles.routeDetailTitle}>{selectedRoute.route_long_name || (selectedRoute.route_type === 0 ? 'Linia tramwajowa' : 'Linia autobusowa')}</Text><Text style={styles.stopDetailSub}>{selectedRoute.route_type === 0 ? 'TRAMWAJ' : selectedRoute.route_type === 1 ? 'METRO / KOLEJ' : 'AUTOBUS'} · {routeDirections.length} wariantów trasy</Text></View>
+                  <View style={{ flex: 1 }}><Text style={styles.routeDetailTitle}>{selectedRoute.route_long_name || (selectedRoute.route_type === 0 ? 'Linia tramwajowa' : selectedRoute.route_type === 1 ? 'Linia metra' : selectedRoute.route_type === 2 ? 'Linia kolejowa' : 'Linia autobusowa')}</Text><Text style={styles.stopDetailSub}>{selectedRoute.route_type === 0 ? 'TRAMWAJ' : selectedRoute.route_type === 1 ? 'METRO' : selectedRoute.route_type === 2 ? 'KOLEJ' : 'AUTOBUS'} · {routeDirections.length} wariantów trasy</Text></View>
                 </View>
                 {loadingRoute ? <ActivityIndicator color={COLORS.cyan} style={{ margin: 30 }} /> : routeDirections.length ? routeDirections.map((direction, directionIndex) => (
                   <View key={direction.directionId + '-' + (direction.headsign || directionIndex)} style={styles.directionCard}>
@@ -445,7 +445,7 @@ export default function App() {
                 {loadingRoutes ? <ActivityIndicator color={COLORS.cyan} style={{ margin: 30 }} /> : routes.length ? routes.map((route) => (
                   <Pressable key={route.route_id} style={styles.routeResult} onPress={() => openRoute(route)}>
                     <View style={[styles.lineBadge, { backgroundColor: '#' + (route.route_color || '2865A8') }]}><Text style={styles.lineBadgeText}>{route.route_short_name || '—'}</Text></View>
-                    <View style={{ flex: 1 }}><Text style={styles.routeResultTitle}>{route.route_long_name || (route.route_type === 0 ? 'Linia tramwajowa' : 'Linia autobusowa')}</Text><Text style={styles.routeResultMeta}>{route.route_type === 0 ? 'TRAMWAJ' : route.route_type === 1 ? 'METRO / KOLEJ' : 'AUTOBUS'}</Text></View>
+                    <View style={{ flex: 1 }}><Text style={styles.routeResultTitle}>{route.route_long_name || (route.route_type === 0 ? 'Linia tramwajowa' : route.route_type === 1 ? 'Linia metra' : route.route_type === 2 ? 'Linia kolejowa' : 'Linia autobusowa')}</Text><Text style={styles.routeResultMeta}>{route.route_type === 0 ? 'TRAMWAJ' : route.route_type === 1 ? 'METRO' : route.route_type === 2 ? 'KOLEJ' : 'AUTOBUS'}</Text></View>
                     {route.route_type === 0 ? <TramFront size={18} color={COLORS.orange} /> : <Bus size={18} color={COLORS.blue} />}
                     <ChevronRight size={17} color={COLORS.muted} />
                   </Pressable>
