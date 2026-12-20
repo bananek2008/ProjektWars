@@ -1,0 +1,49 @@
+name: Synchronize Warsaw GTFS data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "25 3 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/import-gtfs.mjs"
+      - ".github/workflows/sync-gtfs.yml"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: projektwars-gtfs-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install API dependencies
+        run: npm install
+      - name: Wait for the API deployment and initialize the schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent https://projekt-wars-api.vercel.app/api/health >/dev/null; then
+              echo "API and Neon schema are ready."
+              exit 0
+            fi
+            echo "API not ready yet (attempt $attempt/20)."
+            sleep 15
+          done
+          echo "API did not become ready." >&2
+          exit 1
+      - name: Obtain temporary Neon access through GitHub OIDC
+        run: node scripts/fetch-sync-database.mjs
+      - name: Import current GTFS feed into Neon
+        run: npm run gtfs:sync
