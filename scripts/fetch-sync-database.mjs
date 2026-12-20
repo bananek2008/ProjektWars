@@ -13,5 +13,5 @@ if (!response.ok || !body.databaseUrl) throw new Error(body.error || 'Could not 
 console.log('::add-mask::' + body.databaseUrl);
 if (!process.env.GITHUB_ENV) throw new Error('GITHUB_ENV is not set.');
 const fs = await import('node:fs');
-fs.appendFileSync(process.env.GITHUB_ENV, 'DATABASE_URL=' + body.databaseUrl + '\\n');
+fs.appendFileSync(process.env.GITHUB_ENV, 'DATABASE_URL=' + body.databaseUrl + '\n');
 console.log('Neon connection supplied by the OIDC-protected API for this workflow only.');
