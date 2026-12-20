@@ -1,0 +1,31 @@
+{
+  "name": "projektwars-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "~55.0.0",
+    "react": "19.2.0",
+    "react-native": "0.83.0",
+    "@maplibre/maplibre-react-native": "^11.0.0",
+    "expo-location": "~55.0.0",
+    "expo-secure-store": "~55.0.18",
+    "react-native-safe-area-context": "~5.6.2",
+    "better-auth": "^1.7.0",
+    "@better-auth/expo": "^1.7.0",
+    "lucide-react-native": "^0.468.0",
+    "react-native-svg": "~15.15.0",
+    "sharp": "^0.34.5",
+    "expo-status-bar": "~3.0.9"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.10",
+    "typescript": "~5.9.2"
+  }
+}
