@@ -1,0 +1,17 @@
+const endpoint = 'https://projekt-wars-api.vercel.app/api/internal/gtfs-sync';
+const requestUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+const requestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+if (!requestUrl || !requestToken) throw new Error('GitHub Actions OIDC environment is incomplete.');
+const tokenUrl = new URL(requestUrl);
+tokenUrl.searchParams.set('audience', endpoint);
+const tokenResponse = await fetch(tokenUrl, { headers: { Authorization: 'bearer ' + requestToken }, cache: 'no-store' });
+if (!tokenResponse.ok) throw new Error('Could not obtain GitHub Actions OIDC token: HTTP ' + tokenResponse.status);
+const tokenBody = await tokenResponse.json();
+const response = await fetch(endpoint, { method: 'POST', headers: { Authorization: 'Bearer ' + tokenBody.value, Accept: 'application/json' }, cache: 'no-store' });
+const body = await response.json().catch(() => ({}));
+if (!response.ok || !body.databaseUrl) throw new Error(body.error || 'Could not obtain the GTFS database connection.');
+console.log('::add-mask::' + body.databaseUrl);
+if (!process.env.GITHUB_ENV) throw new Error('GITHUB_ENV is not set.');
+const fs = await import('node:fs');
+fs.appendFileSync(process.env.GITHUB_ENV, 'DATABASE_URL=' + body.databaseUrl + '\\n');
+console.log('Neon connection supplied by the OIDC-protected API for this workflow only.');
