@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   orientation: 'portrait', userInterfaceStyle: 'dark', scheme: 'projektwars',
   icon: './assets/icon.png',
   splash: { image: './assets/splash.png', resizeMode: 'contain', backgroundColor: '#07111F' },
-  assetBundlePatterns: ['**/*'], newArchEnabled: true,
+  assetBundlePatterns: ['**/*'],
   plugins: [
     'expo-secure-store',
     '@maplibre/maplibre-react-native',
