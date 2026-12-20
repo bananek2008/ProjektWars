@@ -14,7 +14,7 @@ import {
 import { authClient } from './lib/auth-client';
 import { apiFetch } from './lib/api';
 
-type Tab = 'map' | 'stops' | 'alerts' | 'account';
+type Tab = 'map' | 'stops' | 'lines' | 'alerts' | 'account';
 type Vehicle = {
   id: string; line: string; mode: 'tram' | 'bus' | 'unknown'; sideNumber?: string | null;
   latitude: number; longitude: number; bearing?: number | null; timestamp?: string | null;
@@ -23,6 +23,8 @@ type Vehicle = {
 type Stop = { stop_id: string; stop_code?: string | null; stop_name: string; stop_lat: number; stop_lon: number; distance_km?: number | null };
 type AlertItem = { id: string; lines: string[]; effect: string; title: string; description: string; url?: string | null };
 type Departure = { trip_id: string; departure_time: string; line: string; route_name?: string; trip_headsign?: string; route_type: number; route_color?: string };
+type RouteItem = { route_id: string; route_short_name: string; route_long_name?: string; route_type: number; route_color?: string; route_text_color?: string };
+type RouteDirection = { directionId: number; headsign?: string | null; stops: Stop[] };
 
 const COLORS = {
   bg: '#07111F', panel: '#101D2D', panel2: '#142338', line: '#21344B',
@@ -72,6 +74,12 @@ export default function App() {
   const [stops, setStops] = useState<Stop[]>([]);
   const [selectedStop, setSelectedStop] = useState<Stop | null>(null);
   const [departures, setDepartures] = useState<Departure[]>([]);
+  const [routeQuery, setRouteQuery] = useState('');
+  const [routes, setRoutes] = useState<RouteItem[]>([]);
+  const [selectedRoute, setSelectedRoute] = useState<RouteItem | null>(null);
+  const [routeDirections, setRouteDirections] = useState<RouteDirection[]>([]);
+  const [loadingRoutes, setLoadingRoutes] = useState(false);
+  const [loadingRoute, setLoadingRoute] = useState(false);
   const [loadingStops, setLoadingStops] = useState(false);
   const [loadingDepartures, setLoadingDepartures] = useState(false);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
@@ -145,6 +153,21 @@ export default function App() {
     return () => { active = false; clearTimeout(timeout); };
   }, [query, tab]);
 
+  useEffect(() => {
+    if (tab !== 'lines') return;
+    let active = true;
+    const timeout = setTimeout(async () => {
+      setLoadingRoutes(true);
+      try {
+        const result = await apiFetch('/api/transit/routes?q=' + encodeURIComponent(routeQuery.trim()));
+        if (active) setRoutes(result.routes || []);
+      } catch {
+        if (active) setRoutes([]);
+      } finally { if (active) setLoadingRoutes(false); }
+    }, 220);
+    return () => { active = false; clearTimeout(timeout); };
+  }, [routeQuery, tab]);
+
   const geoJson = useMemo(() => ({
     type: 'FeatureCollection',
     features: vehicles.map((vehicle) => ({
@@ -187,6 +210,20 @@ export default function App() {
       setDepartures(result.departures || []);
     } catch { setDepartures([]); }
     finally { setLoadingDepartures(false); }
+  }, []);
+
+  const openRoute = useCallback(async (route: RouteItem) => {
+    Keyboard.dismiss();
+    setSelectedRoute(route);
+    setRouteDirections([]);
+    setLoadingRoute(true);
+    try {
+      const result = await apiFetch('/api/transit/routes/' + encodeURIComponent(route.route_id));
+      if (!result.ok) throw new Error(result.error || 'Nie udało się pobrać przebiegu linii.');
+      setRouteDirections(result.directions || []);
+    } catch (error) {
+      Alert.alert('Linie', error instanceof Error ? error.message : 'Nie udało się pobrać przebiegu linii.');
+    } finally { setLoadingRoute(false); }
   }, []);
 
   const saveStop = useCallback(async (stop: Stop) => {
@@ -365,6 +402,59 @@ export default function App() {
         </View>
       ) : null}
 
+      {tab === 'lines' ? (
+        <View style={styles.page}>
+          <View style={styles.pageTop}>
+            <Text style={styles.pageEyebrow}>WARSZAWSKI TRANSPORT PUBLICZNY</Text>
+            <Text style={styles.pageTitle}>Linie</Text>
+            <Text style={styles.pageDescription}>Przeglądaj linie autobusowe i tramwajowe oraz sprawdzaj ich przebieg i przystanki.</Text>
+            {!selectedRoute ? (
+              <View style={styles.searchInputWrap}>
+                <Search color={COLORS.muted} size={19} />
+                <TextInput value={routeQuery} onChangeText={setRouteQuery} placeholder="Szukaj numeru lub nazwy linii" placeholderTextColor={COLORS.muted} style={styles.searchInput} autoCorrect={false} />
+                {routeQuery.length > 0 ? <Pressable onPress={() => setRouteQuery('')}><X color={COLORS.muted} size={18} /></Pressable> : null}
+              </View>
+            ) : null}
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={COLORS.cyan} />}>
+            {selectedRoute ? (
+              <View style={styles.routeDetail}>
+                <Pressable onPress={() => setSelectedRoute(null)} style={styles.backRow}><ArrowLeft size={17} color={COLORS.cyan} /><Text style={styles.backText}>WRÓĆ DO LISTY LINII</Text></Pressable>
+                <View style={styles.routeDetailHeader}>
+                  <View style={[styles.lineBadge, { backgroundColor: '#' + (selectedRoute.route_color || '2865A8') }]}><Text style={styles.lineBadgeText}>{selectedRoute.route_short_name || '—'}</Text></View>
+                  <View style={{ flex: 1 }}><Text style={styles.routeDetailTitle}>{selectedRoute.route_long_name || (selectedRoute.route_type === 0 ? 'Linia tramwajowa' : 'Linia autobusowa')}</Text><Text style={styles.stopDetailSub}>{selectedRoute.route_type === 0 ? 'TRAMWAJ' : selectedRoute.route_type === 1 ? 'METRO / KOLEJ' : 'AUTOBUS'} · {routeDirections.length} wariantów trasy</Text></View>
+                </View>
+                {loadingRoute ? <ActivityIndicator color={COLORS.cyan} style={{ margin: 30 }} /> : routeDirections.length ? routeDirections.map((direction, directionIndex) => (
+                  <View key={direction.directionId + '-' + (direction.headsign || directionIndex)} style={styles.directionCard}>
+                    <View style={styles.directionHeading}><View style={styles.directionNumber}><Text style={styles.directionNumberText}>{directionIndex + 1}</Text></View><View style={{ flex: 1 }}><Text style={styles.directionTitle}>{direction.headsign || 'Kierunek ' + (directionIndex + 1)}</Text><Text style={styles.sectionSubtitle}>{direction.stops.length} przystanków na trasie</Text></View><ChevronDown size={17} color={COLORS.muted} /></View>
+                    <View style={styles.routeStops}>
+                      {direction.stops.map((stop, index) => (
+                        <Pressable key={direction.directionId + '-' + stop.stop_id + '-' + index} style={styles.routeStopRow} onPress={() => { setTab('stops'); openStop(stop); }}>
+                          <View style={styles.routeStopRail}><View style={[styles.routeStopDot, index === 0 && styles.routeStopDotFirst, index === direction.stops.length - 1 && styles.routeStopDotLast]} />{index < direction.stops.length - 1 ? <View style={styles.routeStopLine} /> : null}</View>
+                          <View style={{ flex: 1 }}><Text style={styles.routeStopName}>{stop.stop_name}</Text><Text style={styles.routeStopMeta}>Słupek {stop.stop_code || stop.stop_id}</Text></View>
+                          <ChevronRight size={16} color={COLORS.muted} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                )) : <EmptyState icon={<Navigation size={28} color={COLORS.muted} />} title="Brak danych o przebiegu" detail="Nie udało się pobrać listy przystanków dla tej linii." />}
+              </View>
+            ) : (
+              <View style={{ paddingHorizontal: 20, paddingBottom: 36 }}>
+                <SectionTitle title="Dostępne linie" subtitle={loadingRoutes ? 'Pobieranie danych…' : routes.length + ' pozycji w rozkładzie'} />
+                {loadingRoutes ? <ActivityIndicator color={COLORS.cyan} style={{ margin: 30 }} /> : routes.length ? routes.map((route) => (
+                  <Pressable key={route.route_id} style={styles.routeResult} onPress={() => openRoute(route)}>
+                    <View style={[styles.lineBadge, { backgroundColor: '#' + (route.route_color || '2865A8') }]}><Text style={styles.lineBadgeText}>{route.route_short_name || '—'}</Text></View>
+                    <View style={{ flex: 1 }}><Text style={styles.routeResultTitle}>{route.route_long_name || (route.route_type === 0 ? 'Linia tramwajowa' : 'Linia autobusowa')}</Text><Text style={styles.routeResultMeta}>{route.route_type === 0 ? 'TRAMWAJ' : route.route_type === 1 ? 'METRO / KOLEJ' : 'AUTOBUS'}</Text></View>
+                    {route.route_type === 0 ? <TramFront size={18} color={COLORS.orange} /> : <Bus size={18} color={COLORS.blue} />}
+                    <ChevronRight size={17} color={COLORS.muted} />
+                  </Pressable>
+                )) : <EmptyState icon={<Search size={28} color={COLORS.muted} />} title="Nie znaleziono linii" detail="Wpisz numer linii lub fragment nazwy trasy." />}
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      ) : null}
       {tab === 'alerts' ? (
         <View style={styles.page}>
           <View style={styles.pageTop}>
@@ -451,6 +541,7 @@ export default function App() {
       <View style={styles.tabBar}>
         <TabButton active={tab === 'map'} label="Mapa" icon={<Navigation size={19} />} onPress={() => setTab('map')} />
         <TabButton active={tab === 'stops'} label="Przystanki" icon={<MapPin size={19} />} onPress={() => { setSelectedStop(null); setTab('stops'); }} />
+        <TabButton active={tab === 'lines'} label="Linie" icon={<Bus size={19} />} onPress={() => { setSelectedRoute(null); setTab('lines'); }} />
         <TabButton active={tab === 'alerts'} label="Komunikaty" icon={<AlertTriangle size={19} />} onPress={() => setTab('alerts')} badge={alerts.length > 0} />
         <TabButton active={tab === 'account'} label="Konto" icon={<UserRound size={19} />} onPress={() => setTab('account')} />
       </View>
@@ -506,7 +597,7 @@ const styles = StyleSheet.create({
   liveBadgeText: { color: COLORS.green, fontWeight: '900', fontSize: 9, letterSpacing: 1 },
   attribution: { color: '#8096AE', fontSize: 8, marginTop: 8 },
   tabBar: { height: 70, backgroundColor: '#0B1726', borderTopWidth: 1, borderTopColor: '#1B2C40', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingBottom: Platform.OS === 'android' ? 3 : 7 },
-  tabButton: { width: '25%', height: 61, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  tabButton: { width: '20%', height: 61, alignItems: 'center', justifyContent: 'center', gap: 4 },
   tabIcon: { width: 35, height: 31, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tabIconActive: { backgroundColor: '#153B4A' },
   tabDot: { position: 'absolute', top: 3, right: 2, width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.orange },
@@ -542,6 +633,26 @@ const styles = StyleSheet.create({
   departureDestination: { color: COLORS.text, fontSize: 12, fontWeight: '800' },
   departureMode: { color: COLORS.muted, fontSize: 9, marginTop: 3 },
   departureTime: { color: COLORS.text, fontSize: 16, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  routeResult: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: COLORS.line },
+  routeResultTitle: { color: COLORS.text, fontSize: 12, fontWeight: '800' },
+  routeResultMeta: { color: COLORS.muted, fontSize: 8, letterSpacing: 0.9, fontWeight: '900', marginTop: 4 },
+  routeDetail: { paddingHorizontal: 20, paddingBottom: 34 },
+  routeDetailHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  routeDetailTitle: { color: COLORS.text, fontSize: 14, fontWeight: '900' },
+  directionCard: { backgroundColor: COLORS.panel, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 13, marginBottom: 12 },
+  directionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 9 },
+  directionNumber: { width: 30, height: 30, borderRadius: 10, backgroundColor: '#17394A', alignItems: 'center', justifyContent: 'center' },
+  directionNumberText: { color: COLORS.cyan, fontWeight: '900', fontSize: 11 },
+  directionTitle: { color: COLORS.text, fontSize: 12, fontWeight: '900' },
+  routeStops: { marginTop: 4 },
+  routeStopRow: { minHeight: 47, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  routeStopRail: { width: 19, minHeight: 47, alignItems: 'center', justifyContent: 'flex-start' },
+  routeStopDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2, borderColor: COLORS.blue, backgroundColor: COLORS.panel, zIndex: 2, marginTop: 9 },
+  routeStopDotFirst: { borderColor: COLORS.green, backgroundColor: COLORS.green },
+  routeStopDotLast: { borderColor: COLORS.orange, backgroundColor: COLORS.orange },
+  routeStopLine: { position: 'absolute', top: 17, bottom: -7, width: 2, backgroundColor: '#2C4E68' },
+  routeStopName: { color: COLORS.text, fontSize: 11, fontWeight: '700' },
+  routeStopMeta: { color: COLORS.muted, fontSize: 8, marginTop: 3 },
   departureIn: { color: COLORS.cyan, fontSize: 9, marginTop: 2, fontWeight: '800' },
   favoriteRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomColor: COLORS.line, borderBottomWidth: 1 },
   favoriteName: { color: COLORS.text, fontSize: 12, fontWeight: '800' },
