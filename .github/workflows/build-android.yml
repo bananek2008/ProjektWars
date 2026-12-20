@@ -29,7 +29,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
           cache-dependency-path: native-app/package.json
       - name: Setup Java
         uses: actions/setup-java@v4
