@@ -24,7 +24,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install
       - run: npx tsc --noEmit
       - run: npm run build
@@ -38,8 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: native-app/package.json
       - run: npm install
       - run: npm run prepare:assets
       - run: npx expo config --type public
