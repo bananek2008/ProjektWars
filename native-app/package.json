@@ -23,7 +23,8 @@
     "react-native-svg": "~15.15.0",
     "sharp": "^0.34.5",
     "expo-status-bar": "~3.0.9",
-    "expo-linking": "~55.0.0"
+    "expo-linking": "~55.0.0",
+    "expo-network": "~55.0.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.10",
