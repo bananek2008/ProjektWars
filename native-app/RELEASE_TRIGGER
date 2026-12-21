@@ -1,2 +1,4 @@
 ProjektWars Android APK build trigger.
 Increment this file to request a new APK release.
+
+Build request: Expo Network dependency added for Better Auth.
